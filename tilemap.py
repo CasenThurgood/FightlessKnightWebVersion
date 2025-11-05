@@ -1,0 +1,18 @@
+import tile, spritesheet, random
+
+class TileMap():
+    def __init__(self, tilesheet, width, height, scale, screen_width, screen_height):
+        sheet = spritesheet.SpriteSheet(tilesheet)
+
+        self.map = [[tile.Tile(sheet.get_image(16,16,width,height,scale, (0,0,0)),width*scale,height*scale,True,x,y) for x in range(int(screen_width/width/scale))] for y in range(int(screen_height/height/scale+1))]
+        for y in range(int(screen_height/height/scale)):
+            for x in range(int(screen_width/width/scale)):
+                if y == 8:
+                    self.map[y][x] = (tile.Tile(sheet.get_image(0,0,width,height,scale, (0,0,0)),width*scale,height*scale,True,x,y))
+                elif y == 9:
+                    self.map[y][x] = (tile.Tile(sheet.get_image(0,1,width,height,scale, (0,0,0)),width*scale,height*scale,True,x,y))
+                
+                elif x == 4 and y == 5 or x==6 and y==6:
+                    self.map[y][x] = (tile.Tile(sheet.get_image(0,1,width,height,scale, (0,0,0)),width*scale,height*scale,True,x,y))
+                else:
+                    self.map[y][x] = (tile.Tile(sheet.get_image(0,11,width,height,scale, (0,0,0)),width*scale,height*scale,False,x,y))
