@@ -6,11 +6,11 @@ pygame.init()
 #Window
 SCREEN_WIDTH, SCREEN_HEIGHT = 960, 480
 window = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.RESIZABLE)
-pygame.display.set_caption("SpriteSheets")
+pygame.display.set_caption("Fightless Knight")
 
 #FPS limit
 clock = pygame.time.Clock()
-FPS = 60
+fps = 60
 
 #Spritesheets
 knight_sprite_sheet = pygame.image.load("knight.png").convert_alpha()
@@ -20,6 +20,8 @@ world_tileset_sheet = pygame.image.load("world_tileset.png").convert_alpha()
 BG = (50,50,50)
 BLACK = (0,0,0)
 RED = (255,0,0)
+ORANGE = (255,165,0)
+GRAY = (150,150,150)
 #sprite_sheet = spritesheet.SpriteSheet(knight_sprite_sheet)
 
 #current_frame = sprite_sheet.get_image(frame, 6, 32, 32, 3, BLACK)
@@ -31,17 +33,17 @@ player_tile_x = 0
 player_tile_y = 0
 buffer_tile_x = 0
 
-
 player_hit_box = pygame.Rect(0,0,0,0)
 player_scale = 3
 player_width = 12 * player_scale
+
 facingRight = True
 grounded = False
 
-#Player Y Variables
+#Player Gravity Variables
 GRAVITY = (0.8/3) * player_scale
 player_velocity_y = 0
-jump_strength = 5*player_scale
+jump_strength = 4.25 * player_scale
 
 
 #Player Animation Controller Class
@@ -56,8 +58,7 @@ sheet = spritesheet.SpriteSheet(world_tileset_sheet)
 map = tilemap.TileMap(world_tileset_sheet, 16, 16, player_scale, SCREEN_WIDTH, SCREEN_HEIGHT)
 
 #Collision Checking Tiles, defaulted to 0,0 on the map (top left corner)
-DEFAULT_TILE = map.map[0][0]
-
+DEFAULT_TILE = map.map[0][0] #The Default Tile is just a blank, with no collision
 
 aboveTile = DEFAULT_TILE
 bufferAboveTile = DEFAULT_TILE
@@ -68,28 +69,54 @@ bufferBelowTile = DEFAULT_TILE
 leftTile = DEFAULT_TILE
 rightTile = DEFAULT_TILE
 
+#The corner collision tiles
+cornerTiles = [DEFAULT_TILE, DEFAULT_TILE, DEFAULT_TILE, DEFAULT_TILE]
+TOP_LEFT = 0
+TOP_RIGHT = 1
+BOTTOM_RIGHT = 2
+BOTTOM_LEFT = 3
+
+debug_mode = False
+triggered = False
 
 
-#tile = tile.Tile(sheet.get_image(0,0,16,16,player_scale, BLACK),16,16,True)
-
+toggle = False
 #--Game Loop--#
 while True:
     #update background
     window.fill(BG)
+    
+    #Get the next frame of the player animation
     current_frame = playerAnimController.nextFrame()
-    #Show frame iamge
+    current_frame = pygame.transform.flip(current_frame, not facingRight, False) #Flips the image if facing left
 
-    current_frame = pygame.transform.flip(current_frame, not facingRight, False)
+    #Creates the actual player hitbox since the entire image is bigger than the actual knight model
     player_hit_box = pygame.Rect(playerx+(10*player_scale), playery + 32/3 * player_scale, player_width, 18*player_scale)
     
+    #Prints the entire world map to the screen
     for i in range(len(map.map)):
         for j in range(len(map.map[0])):
             window.blit(map.map[i][j].image, (map.map[i][j].x, map.map[i][j].y))
    
-    #Draw images to screen
-    pygame.draw.rect(window, (RED), player_hit_box,2)
+    #Draw other images to screen
     window.blit(current_frame, (playerx,playery))
 
+    #Debug mode 
+    if debug_mode:    
+        pygame.draw.rect(window, (RED), player_hit_box,2)
+
+        pygame.draw.rect(window, (ORANGE), pygame.Rect(aboveTile.x, aboveTile.y, aboveTile.width, aboveTile.height),2)
+        pygame.draw.rect(window, (GRAY), pygame.Rect(bufferAboveTile.x, bufferAboveTile.y, bufferAboveTile.width, bufferAboveTile.height),2)
+
+        pygame.draw.rect(window, (ORANGE), pygame.Rect(belowTile.x, belowTile.y, belowTile.width, belowTile.height),2)
+        pygame.draw.rect(window, (GRAY), pygame.Rect(bufferBelowTile.x, bufferBelowTile.y, bufferBelowTile.width, bufferBelowTile.height),2)
+
+        pygame.draw.rect(window, (BLACK), pygame.Rect(leftTile.x, leftTile.y, leftTile.width, leftTile.height),2)
+        pygame.draw.rect(window, (BLACK), pygame.Rect(rightTile.x, rightTile.y, rightTile.width, rightTile.height),2)
+
+        for item in cornerTiles:
+            pygame.draw.rect(window, (255,255,255), pygame.Rect(item.x, item.y, item.width, item.height),2)
+    
     #Event Handler
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
@@ -111,12 +138,13 @@ while True:
             playerAnimController.animChange(playerAnimController.RUN, False)
         if keys[pygame.K_LEFT] and keys[pygame.K_RIGHT]:
             playerAnimController.animChange(playerAnimController.IDLE)
+
         #Resets to idle anim after you stop running
         if not keys[pygame.K_RIGHT] and not keys[pygame.K_LEFT] and playerAnimController.anim == playerAnimController.RUN:
             playerAnimController.animChange(playerAnimController.IDLE, False)
 
-    keys = pygame.key.get_pressed()
 
+    #Player position update
     player_tile_x = round(player_hit_box.x/16/player_scale)
     player_tile_y = round(player_hit_box.y/16/player_scale)
 
@@ -126,78 +154,153 @@ while True:
     # buffer_tile_x checks the tile on the right if the player is stood between 2 tiles
     # player_tile_x checks the tile on the left if the player is stood between 2 tiles
 
-    #However if your colliding with a wall that means the player is not between 2 tiles, so default o player_tile_x
+    #However if your colliding with a wall that means the player is not between 2 tiles, so it is the same as player_tile_x
 
     #aboveTile is the tile directly about the player's head (tile on right if between 2 tiles)
     #bufferAboveTile is the tile on the left if the player is between 2 tiles
-    aboveTile = map.map[player_tile_y-1][player_tile_x]
-    bufferAboveTile = map.map[player_tile_y-1][buffer_tile_x]
 
+    #Collision Tiles Update
+    aboveTile = map.map[player_tile_y-1][player_tile_x]
+    
+    if player_hit_box.x+2 < aboveTile.x:
+        bufferAboveTile = map.map[player_tile_y-1][buffer_tile_x]
+    else:
+        bufferAboveTile = aboveTile
+
+    belowTile = map.map[player_tile_y+1][player_tile_x]
+
+    if player_hit_box.x+2 < belowTile.x:
+        bufferBelowTile = map.map[player_tile_y+1][buffer_tile_x]
+    else:
+        bufferBelowTile = belowTile
+
+    if player_tile_x > 0:
+        if player_tile_y > 0:
+            cornerTiles[TOP_LEFT] = map.map[player_tile_y-1][player_tile_x-1]
+        else:
+            cornerTiles[TOP_LEFT] = DEFAULT_TILE
+        
+        if player_tile_y < len(map.map)-1:
+            cornerTiles[BOTTOM_LEFT] = map.map[player_tile_y+1][player_tile_x-1]
+        else:
+            cornerTiles[BOTTOM_LEFT] = DEFAULT_TILE
+    
+    if player_tile_x < len(map.map[0])-1:
+        if player_tile_y > 0:
+            cornerTiles[TOP_RIGHT] = map.map[player_tile_y-1][player_tile_x+1]
+        else:
+            cornerTiles[TOP_RIGHT] = DEFAULT_TILE
+        
+        if player_tile_y < len(map.map)-1:
+            cornerTiles[BOTTOM_RIGHT] = map.map[player_tile_y+1][player_tile_x+1]
+        else:
+            cornerTiles[BOTTOM_RIGHT] = DEFAULT_TILE
+    
     if player_tile_x > 0:
         leftTile = map.map[player_tile_y][player_tile_x-1]
     else:
         leftTile = DEFAULT_TILE
     
-    if player_tile_x < len(map.map[0]):
+    if player_tile_x < len(map.map[0])-1:
         rightTile = map.map[player_tile_y][player_tile_x+1]
     else:
         rightTile = DEFAULT_TILE
+    
+    
+    keys = pygame.key.get_pressed()
 
     #Player Movement
     if keys[pygame.K_RIGHT] and player_hit_box.right < window.width:
         if not(rightTile.has_collision and player_hit_box.x + player_width>= rightTile.x):
-            playerx+=1.5*player_scale
+            #Checks the tiles on the bottom right and top right to make sure the player doesn't phase into the
+            if cornerTiles[TOP_RIGHT].has_collision:
+                if not(player_velocity_y < 0 and player_hit_box.x +player_hit_box.width > cornerTiles[TOP_RIGHT].x and player_hit_box.y < cornerTiles[TOP_RIGHT].y + cornerTiles[TOP_RIGHT].height):
+                    playerx+=1.5*player_scale
+            elif cornerTiles[BOTTOM_RIGHT].has_collision:
+                if not(player_velocity_y != 0 and player_hit_box.x + player_hit_box.width > cornerTiles[BOTTOM_RIGHT].x and player_hit_box.y + player_hit_box.height > cornerTiles[BOTTOM_RIGHT].y):
+                    playerx+=1.5*player_scale
+            
+            #Going here means the bottom right and top right tiles don't have collision, so we won't phase into anything
+            else: 
+                playerx+=1.5*player_scale
+        else:
+            #Somehow we fell to the bottom of the screen
+            if player_tile_x < len(map.map[0]):
+                playerx = rightTile.x - player_hit_box.width - (10*player_scale)
+    
     if keys[pygame.K_LEFT] and player_hit_box.x > 0:
         if not(leftTile.has_collision and player_hit_box.x <= leftTile.x + leftTile.width):
-            playerx-=1.5*player_scale
+            if cornerTiles[TOP_LEFT].has_collision:
+                if not(player_velocity_y < 0 and player_hit_box.x < cornerTiles[TOP_LEFT].x + cornerTiles[TOP_LEFT].width and player_hit_box.y < cornerTiles[TOP_LEFT].y + cornerTiles[TOP_LEFT].height):
+                    playerx-=1.5*player_scale
+            elif cornerTiles[BOTTOM_LEFT].has_collision:
+                if not(player_velocity_y != 0 and player_hit_box.x < cornerTiles[BOTTOM_LEFT].x + cornerTiles[TOP_LEFT].width and player_hit_box.y + player_hit_box.height > cornerTiles[BOTTOM_LEFT].y):
+                    playerx-=1.5*player_scale
+            else:
+                playerx-=1.5*player_scale
 
     if keys[pygame.K_UP] and not aboveTile.has_collision and not bufferAboveTile.has_collision:
         if grounded:
             player_velocity_y -= jump_strength
             grounded = False
 
+    #Debug mode keys 
+    if keys[pygame.K_d] and not triggered:
+        debug_mode = not debug_mode
+        triggered = True
+    if not keys[pygame.K_d]:
+        triggered = False
 
-
+    if keys[pygame.K_f] and not toggle:
+        toggle = True
+        fps += 10
+        if fps > 60:
+            fps = 10   
+    if not keys[pygame.K_f]:
+        toggle = False
 
     #Keeps the player in the window bounds
     if playerx + 22*player_scale > window.width:
         playerx = window.width - 22*player_scale
 
-    #Gravity
+    #Bonks your head when you attempt to jump underneath a tile
     if (aboveTile.has_collision or bufferAboveTile.has_collision) and (playery < aboveTile.y + aboveTile.height/2 or playery < bufferAboveTile.y + bufferAboveTile.height/2) and player_velocity_y < 0:
         player_velocity_y = 0
-
+    
+    #Gravity
     player_velocity_y += GRAVITY
     playery += player_velocity_y
     
-    #Prevents you from falling below the floor
-       
+    #Prevents you from falling through the floor         
     if player_tile_x < len(map.map[0]) and player_tile_y < len(map.map):
-        belowTile = map.map[player_tile_y+1][player_tile_x]
-        bufferBelowTile = map.map[player_tile_y+1][buffer_tile_x]
-        
         if belowTile.has_collision:
             if playery + (28*player_scale) >= belowTile.y:
-                playery = belowTile.y - (28*player_scale)
-                player_velocity_y = 0
-                grounded = True
+                if player_hit_box.x + player_hit_box.width >= belowTile.x and player_hit_box.x < belowTile.x + belowTile.width:
+                    if player_hit_box.y + player_hit_box.height < belowTile.y + belowTile.height/4:
+                        playery = belowTile.y - (28*player_scale)
+                        player_velocity_y = 0
+                        grounded = True
         
         elif bufferBelowTile.has_collision:
             if playery + (28*player_scale) >= bufferBelowTile.y:
-                playery = bufferBelowTile.y - (28*player_scale)
-                player_velocity_y = 0
-                grounded = True
+                if player_hit_box.x + player_hit_box.width >= bufferBelowTile.x and player_hit_box.x < bufferBelowTile.x + bufferBelowTile.width:
+                    if player_hit_box.y + player_hit_box.height < bufferBelowTile.y + bufferBelowTile.height/4:
+                        playery = bufferBelowTile.y - (28*player_scale)
+                        player_velocity_y = 0
+                        grounded = True
+        
         else:
             if playery + (28*player_scale) >= window.height:
                 playery = window.height - (28*player_scale)
                 player_velocity_y = 0
                 grounded = True
+            else:
+                grounded = False
     else:
         if playery + (28*player_scale) >= window.height:
             playery = window.height - (28*player_scale)
             player_velocity_y = 0
             grounded = True
 
-
     pygame.display.flip()
-    clock.tick(FPS)
+    clock.tick(fps)
