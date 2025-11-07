@@ -43,7 +43,9 @@ grounded = False
 #Player Gravity Variables
 GRAVITY = (0.8/3) * player_scale
 player_velocity_y = 0
-jump_strength = 4.25 * player_scale
+jump_strength = 4 * player_scale
+fox_time = 0
+max_fox_time = 20
 
 
 #Player Animation Controller Class
@@ -91,7 +93,7 @@ while True:
     current_frame = pygame.transform.flip(current_frame, not facingRight, False) #Flips the image if facing left
 
     #Creates the actual player hitbox since the entire image is bigger than the actual knight model
-    player_hit_box = pygame.Rect(playerx+(10*player_scale), playery + 32/3 * player_scale, player_width, 18*player_scale)
+    player_hit_box = pygame.Rect(playerx+(10*player_scale), playery + 32/3 * player_scale + 3*player_scale, player_width, 15*player_scale)
     
     #Prints the entire world map to the screen
     for i in range(len(map.map)):
@@ -241,8 +243,12 @@ while True:
 
     if keys[pygame.K_UP] and not aboveTile.has_collision and not bufferAboveTile.has_collision:
         if grounded:
-            player_velocity_y -= jump_strength
-            grounded = False
+            if fox_time > 0:
+                player_velocity_y -= (jump_strength + abs(player_velocity_y))
+                grounded = False
+            else:
+                player_velocity_y -= jump_strength
+                grounded = False
 
     #Debug mode keys 
     if keys[pygame.K_d] and not triggered:
@@ -264,7 +270,7 @@ while True:
         playerx = window.width - 22*player_scale
 
     #Bonks your head when you attempt to jump underneath a tile
-    if (aboveTile.has_collision or bufferAboveTile.has_collision) and (playery < aboveTile.y + aboveTile.height/2 or playery < bufferAboveTile.y + bufferAboveTile.height/2) and player_velocity_y < 0:
+    if (aboveTile.has_collision or bufferAboveTile.has_collision) and (player_hit_box.y < aboveTile.y + aboveTile.height or player_hit_box.y < bufferAboveTile.y + bufferAboveTile.height) and player_velocity_y < 0:
         player_velocity_y = 0
     
     #Gravity
@@ -295,7 +301,11 @@ while True:
                 player_velocity_y = 0
                 grounded = True
             else:
-                grounded = False
+                if fox_time >= max_fox_time:
+                    grounded = False
+                    fox_time = 0
+                else:
+                    fox_time += 1
     else:
         if playery + (28*player_scale) >= window.height:
             playery = window.height - (28*player_scale)

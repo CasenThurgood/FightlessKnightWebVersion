@@ -12,7 +12,7 @@ class TileMap():
                 elif y == 9:
                     self.map[y][x] = (tile.Tile(sheet.get_image(0,1,width,height,scale, (0,0,0)),width*scale,height*scale,True,x,y))
                 
-                elif x == 4 and y == 5 or x==6 and y==6 or x==8 and y == 7 or x==8 and y == 4:
+                elif x == 4 and y == 5 or x==6 and y==6 or x==8 and y == 7 or x==8 and y == 4 or x==9 and y==6:
                     self.map[y][x] = (tile.Tile(sheet.get_image(0,1,width,height,scale, (0,0,0)),width*scale,height*scale,True,x,y))
                 else:
                     self.map[y][x] = (tile.Tile(sheet.get_image(0,11,width,height,scale, (0,0,0)),width*scale,height*scale,False,x,y))
